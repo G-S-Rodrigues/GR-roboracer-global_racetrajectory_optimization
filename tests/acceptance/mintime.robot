@@ -99,6 +99,40 @@ TUMFORK-4020 seeded min-time on the oval converges and its s closes
     Should Be True    ${peak} <= 1    peak |ax| ${peak}x the limit
     Package Outputs Should Be Unchanged    ${before}
 
+TUMFORK-4060 an iteration sink is read-only and gets one record per IPOPT iteration
+    [Documentation]    4020's seeded oval, solved twice in this test (OPENBLAS_NUM_THREADS=1,
+    ...    the condition for bitwise equality): without a sink, then with one writing JSONL.
+    ...    Same iteration count, byte-identical <export>/mintime CSVs and equal arrays;
+    ...    records = iterations + 1 (IPOPT reports iteration 0), iter 0..iterations,
+    ...    each with xy (N, 2) and v (N,).
+    [Tags]    fast
+    ${case} =    Make Oval Mintime Case    ${WORK}/oval
+    Remove Directory    ${WORK}/export-4060-plain    recursive=True
+    Remove Directory    ${WORK}/export-4060-sink    recursive=True
+    Remove File    ${WORK}/4060.jsonl
+    ${before} =    Snapshot Package Outputs
+    ${plain} =    Run Mintime Solve    ${case}    ${WORK}/4060-plain.npz    ${WORK}/export-4060-plain
+    ...    timeout=1500    seed=True    threads=1    mu_init=1e-3
+    Should Be Equal As Integers    ${plain}[rc]    0    ${plain}[stderr]
+    ${sunk} =    Run Mintime Solve    ${case}    ${WORK}/4060-sink.npz    ${WORK}/export-4060-sink
+    ...    timeout=1500    seed=True    threads=1    sink_jsonl=${WORK}/4060.jsonl    mu_init=1e-3
+    Should Be Equal As Integers    ${sunk}[rc]    0    ${sunk}[stderr]
+    ${n} =    Set Variable    ${sunk}[status][iterations]
+    Should Be Equal As Integers    ${n}    ${plain}[status][iterations]
+    Should Be Equal    ${sunk}[status][status]    Solve_Succeeded
+    ${csvs} =    Mintime Csvs Should Be Identical    ${WORK}/export-4060-plain    ${WORK}/export-4060-sink
+    FOR    ${k}    IN    traj    bound1    bound2    lap_time
+        ${same} =    Evaluate    numpy.array_equal($plain['arrays'][$k], $sunk['arrays'][$k])    numpy
+        Should Be True    ${same}    ${k} differs
+    END
+    ${recs} =    Read Sink Records    ${WORK}/4060.jsonl
+    ${count} =    Get Length    ${recs}
+    Log    iterations ${n}, sink records ${count}, identical ${csvs}
+    Should Be Equal As Integers    ${count}    ${{int($n) + 1}}
+    ${iters} =    Evaluate    [r['iter'] for r in $recs]
+    Should Be Equal    ${iters}    ${{list(range(int($n) + 1))}}
+    Package Outputs Should Be Unchanged    ${before}
+
 TUMFORK-4050h resume from 4030's converged state converges to the same lap
     [Documentation]    From 4030's saved state, warm_start_dir: same lap (1e-6),
     ...    iterations <= 1188, which is 2x the 594 measured once in gr-tum-dev on 2026-10-25

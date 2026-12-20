@@ -2,10 +2,12 @@
 
 usage: python -m tumfork_keywords.solve TRACK_CSV INPUTS_DIR CURV_OPT_TYPE
            SAFETY_WIDTH OUT_NPZ [--export-dir D] [--mintime JSON]
-           [--seed-csv CSV]
+           [--seed-csv CSV] [--sink-jsonl PATH]
 
 ``--mintime`` is a JSON object of MintimeOptions fields; ``--seed-csv`` loads a
-TUM trajectory (``s;x;y;psi;kappa;v;a_x``) into ``seed_line``. Records the
+TUM trajectory (``s;x;y;psi;kappa;v;a_x``) into ``seed_line``.
+``--sink-jsonl`` passes an ``iteration_sink`` that writes one JSON line per
+record (arrays as lists), each appended and closed. Records the
 imported package's __file__, so a caller can prove which code ran. On
 MintimeNotConverged it prints one ``MINTIME_NOT_CONVERGED`` line and exits 1.
 """
@@ -28,6 +30,7 @@ def main(argv):
     ap.add_argument("--export-dir")
     ap.add_argument("--mintime")
     ap.add_argument("--seed-csv")
+    ap.add_argument("--sink-jsonl")
     a = ap.parse_args(argv)
 
     import global_racetrajectory_optimization as tum
@@ -50,6 +53,19 @@ def main(argv):
         kwargs["mintime"] = MintimeOptions(**fields)
     else:
         MintimeNotConverged = ()  # nothing to catch
+    if a.sink_jsonl is not None:
+        with open(a.sink_jsonl, "w"):
+            pass  # truncate; each record is appended and closed (flushed)
+
+        def sink(record):
+            out = {
+                k: v.tolist() if isinstance(v, np.ndarray) else v
+                for k, v in record.items()
+            }
+            with open(a.sink_jsonl, "a") as fh:
+                fh.write(json.dumps(out) + "\n")
+
+        kwargs["iteration_sink"] = sink
     track_name = os.path.splitext(os.path.abspath(a.track_csv))[0]
     try:
         traj, bound1, bound2, lap_time = trajectory_optimizer(

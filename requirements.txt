@@ -1,6 +1,6 @@
 numpy==1.18.1
 matplotlib==3.3.1
-trajectory_planning_helpers==0.76
+trajectory-planning-helpers @ git+https://github.com/G-S-Rodrigues/GR-roboracer-trajectory_planning_helpers@b443551913a928899252a8058acf3b1bae399834
 # the following is required for minimum time optimization only
 casadi==3.5.1
 scipy==1.3.3

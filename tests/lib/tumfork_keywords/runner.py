@@ -39,6 +39,7 @@ def run_solve(
     threads=1,
     mintime=None,
     seed_csv=None,
+    sink_jsonl=None,
 ):
     """Run ``tumfork_keywords.solve`` under ``python``.
 
@@ -61,6 +62,8 @@ def run_solve(
         cmd += ["--mintime", json.dumps(mintime)]
     if seed_csv is not None:
         cmd += ["--seed-csv", str(seed_csv)]
+    if sink_jsonl is not None:
+        cmd += ["--sink-jsonl", str(sink_jsonl)]
     env = dict(os.environ)
     env.pop("PYTHONPATH", None)
     env.update(
