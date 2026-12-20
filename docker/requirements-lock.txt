@@ -16,7 +16,7 @@ scikit-learn==0.23.1
 scipy==1.3.3
 six==1.17.0
 threadpoolctl==3.5.0
-trajectory-planning-helpers==0.78
+trajectory-planning-helpers @ git+https://github.com/G-S-Rodrigues/GR-roboracer-trajectory_planning_helpers@b443551913a928899252a8058acf3b1bae399834
 # test tools (resolved for py3.8 with uv pip compile; robotframework 7.5 is GR-roboracer's pin)
 exceptiongroup==1.3.1
 iniconfig==2.1.0
