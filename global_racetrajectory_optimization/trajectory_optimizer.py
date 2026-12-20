@@ -46,8 +46,11 @@ def trajectory_optimizer(input_path: str,
     - mintime (MintimeOptions): Keyword-only. Min-time solver options; only valid with curv_opt_type "mintime".
     - iteration_sink (callable): Keyword-only. Called with one read-only dict per IPOPT iteration of the min-time
                                                     NLP (from iteration 0): stage "mintime", iter, xy (N, 2), v (N,),
-                                                    objective, lap_time, max_violation. Default None: no callback.
-                                                    Min-time only for now; the min-curv paths ignore it.
+                                                    objective, lap_time, max_violation. With "mincurv_iqp": one
+                                                    dict per QP of the IQP (iter 1..k, the final one included):
+                                                    stage "mincurv", iter, xy (N, 2), kappa (N,), curv_error_max.
+                                                    Default None: no callback. The single-QP paths ("mincurv" and
+                                                    the min-time re-opt) emit nothing.
 
     Returns:
     - Tuple[np.ndarray, np.ndarray, np.ndarray, float]: A tuple containing the optimized trajectory, the track boundaries, and the lap time.
@@ -297,6 +300,25 @@ def trajectory_optimizer(input_path: str,
                                                   plot_debug=False)[0]
 
     elif curv_opt_type == 'mincurv_iqp':
+        # fork: per-QP sink, passed only when set so the default call is unchanged; kappa as the IQP computes it
+        # (calc_splines without distance scaling + calc_head_curv_an at t = 0)
+        iqp_extra = {}
+        if iteration_sink is not None:
+            def iqp_callback(iter_cur, reftrack_it, normvectors_it, alpha_it, curv_error_max_it):
+                xy = reftrack_it[:, :2] + np.expand_dims(alpha_it, 1) * normvectors_it
+                coeffs_x_it, coeffs_y_it = tph.calc_splines.calc_splines(path=np.vstack((xy, xy[0])),
+                                                                         use_dist_scaling=False)[:2]
+                kappa_it = tph.calc_head_curv_an.calc_head_curv_an(coeffs_x=coeffs_x_it,
+                                                                   coeffs_y=coeffs_y_it,
+                                                                   ind_spls=np.arange(xy.shape[0]),
+                                                                   t_spls=np.zeros(xy.shape[0]),
+                                                                   calc_dcurv=False)[1]
+                iteration_sink({"stage": "mincurv",
+                                "iter": iter_cur,
+                                "xy": xy,
+                                "kappa": kappa_it,
+                                "curv_error_max": float(curv_error_max_it)})
+            iqp_extra["callback"] = iqp_callback
         alpha_opt, reftrack_interp, normvec_normalized_interp, _, _, _, _ = tph.iqp_handler.\
             iqp_handler(reftrack=reftrack_interp,
                         normvectors=normvec_normalized_interp,
@@ -311,7 +333,8 @@ def trajectory_optimizer(input_path: str,
                         plot_debug=plot_opts["mincurv_curv_lin"],
                         stepsize_interp=pars["stepsize_opts"]["stepsize_reg"],
                         iters_min=pars["optim_opts"]["iqp_iters_min"],
-                        curv_error_allowed=pars["optim_opts"]["iqp_curverror_allowed"])
+                        curv_error_allowed=pars["optim_opts"]["iqp_curverror_allowed"],
+                        **iqp_extra)
 
     elif curv_opt_type == 'shortest_path':
         alpha_opt = tph.opt_shortest_path.opt_shortest_path(reftrack=reftrack_interp,
