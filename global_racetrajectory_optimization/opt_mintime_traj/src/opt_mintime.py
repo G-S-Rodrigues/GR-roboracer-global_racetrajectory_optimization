@@ -883,6 +883,26 @@ def opt_mintime(reftrack: np.ndarray,
         batt.p_losses_opt = ca.vertcat(*batt.p_losses_opt)
         radiators.temps_opt = ca.vertcat(*radiators.temps_opt)
 
+    # fork: built before the solve (was after it) so the iteration sink can decode each iterate; read-only (B0 spike)
+    # helper function to extract solution for state variables, control variables, tire forces, time
+    f_sol = ca.Function('f_sol', [w], [x_opt, u_opt, tf_opt, dt_opt, ax_opt, ay_opt, ec_opt],
+                        ['w'], ['x_opt', 'u_opt', 'tf_opt', 'dt_opt', 'ax_opt', 'ay_opt', 'ec_opt'])
+
+    # fork: per-iteration sink (read-only); xy against the local reftrack/normvectors, which nonreg_sampling may
+    # have replaced
+    sink = pars["optim_opts"].get("iteration_sink")
+    on_iterate = None
+    if sink is not None:
+        def on_iterate(it):
+            alpha = -it["n"]
+            sink({"stage": "mintime",
+                  "iter": it["iter"],
+                  "xy": reftrack[:, :2] + np.expand_dims(alpha, 1) * normvectors,
+                  "v": it["v"],
+                  "objective": it["objective"],
+                  "lap_time": it["lap_time"],
+                  "max_violation": it["max_violation"]})
+
     # ------------------------------------------------------------------------------------------------------------------
     # CREATE NLP SOLVER ------------------------------------------------------------------------------------------------
     # ------------------------------------------------------------------------------------------------------------------
@@ -894,11 +914,13 @@ def opt_mintime(reftrack: np.ndarray,
     options = pars["optim_opts"].get("mintime_options")
     warm_start = pars["optim_opts"]["warm_start"]
     callback = None
-    if options is not None:
-        # always attached when options are given: it records the objective at
+    if options is not None or sink is not None:
+        # always attached when options or a sink are given: it records the objective at
         # iteration 0, and stops/saves only if a limit or interval is set
         callback = StopAndSave("stop_and_save", len(w0), len(lbg), export_path,
-                               options.max_wall_time_s, options.save_every)
+                               None if options is None else options.max_wall_time_s,
+                               0 if options is None else options.save_every,
+                               on_iterate=on_iterate, f_sol=f_sol, n_states=nx, lbg=lbg, ubg=ubg)
     opts = ipopt_opts({"expand": True, "verbose": print_debug}, options,
                       warm_start=warm_start, callback=callback)
 
@@ -959,10 +981,6 @@ def opt_mintime(reftrack: np.ndarray,
     # ------------------------------------------------------------------------------------------------------------------
     # EXTRACT SOLUTION -------------------------------------------------------------------------------------------------
     # ------------------------------------------------------------------------------------------------------------------
-
-    # helper function to extract solution for state variables, control variables, tire forces, time
-    f_sol = ca.Function('f_sol', [w], [x_opt, u_opt, tf_opt, dt_opt, ax_opt, ay_opt, ec_opt],
-                        ['w'], ['x_opt', 'u_opt', 'tf_opt', 'dt_opt', 'ax_opt', 'ay_opt', 'ec_opt'])
 
     if pars["pwr_params_mintime"]["pwr_behavior"]:
 

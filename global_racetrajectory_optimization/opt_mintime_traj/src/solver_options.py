@@ -59,6 +59,13 @@ class StopAndSave(ca.Callback):
     clock is injected, and the timer starts at ``start()`` (the solver call),
     not at construction or import. ``first_f`` / ``last_f`` are the objective
     at the first and the latest callback.
+
+    ``on_iterate`` (optional) is called once per callback with the decoded
+    iterate: ``iter`` (IPOPT's, from 0), ``v`` and ``n`` (``x_opt[:-1, 0]`` and
+    ``x_opt[:-1, 3]``, ``x_opt`` being ``f_sol``'s first output reshaped to
+    ``n_states`` columns), ``lap_time`` (``sum(dt)``, ``f_sol``'s fourth
+    output), ``max_violation`` (``max(lbg - g, g - ubg, 0)``) and ``objective``
+    (``f``). It only reads: nothing it returns reaches the solver.
     """
 
     def __init__(
@@ -71,6 +78,11 @@ class StopAndSave(ca.Callback):
         save_every=0,
         clock=time.perf_counter,
         opts=None,
+        on_iterate=None,
+        f_sol=None,
+        n_states=None,
+        lbg=None,
+        ubg=None,
     ):
         ca.Callback.__init__(self)
         self.nx, self.ng = nx, ng
@@ -83,6 +95,11 @@ class StopAndSave(ca.Callback):
         self.first_f = None
         self.last_f = None
         self._t0 = None
+        self.on_iterate = on_iterate
+        self.f_sol = f_sol
+        self.n_states = n_states
+        self.lbg = None if lbg is None else np.asarray(lbg, dtype=float).ravel()
+        self.ubg = None if ubg is None else np.asarray(ubg, dtype=float).ravel()
         self.construct(name, opts or {})
 
     def start(self):
@@ -117,6 +134,25 @@ class StopAndSave(ca.Callback):
             fh.write(f"{self.it} {self.clock() - self._t0:.3f}\n")
         os.replace(tmp, os.path.join(self.out_dir, "iter.txt"))
 
+    def _decode(self, values):
+        out = self.f_sol(values["x"])
+        x_opt = np.asarray(ca.DM(out[0]).full()).reshape(-1, self.n_states)
+        dt = np.asarray(ca.DM(out[3]).full()).ravel()
+        g = values["g"].ravel()
+        violation = max(
+            0.0,
+            float(np.max(self.lbg - g, initial=0.0)),
+            float(np.max(g - self.ubg, initial=0.0)),
+        )
+        return {
+            "iter": self.it - 1,
+            "v": x_opt[:-1, 0].copy(),
+            "n": x_opt[:-1, 3].copy(),
+            "lap_time": float(np.sum(dt)),
+            "max_violation": violation,
+            "objective": self.last_f,
+        }
+
     def eval(self, arg):
         if self._t0 is None:
             self.start()
@@ -127,6 +163,8 @@ class StopAndSave(ca.Callback):
         self.last_f = float(values["f"].ravel()[0])
         if self.first_f is None:
             self.first_f = self.last_f
+        if self.on_iterate is not None:
+            self.on_iterate(self._decode(values))
         stop = (
             self.max_wall_time_s is not None
             and self.clock() - self._t0 > self.max_wall_time_s

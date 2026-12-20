@@ -28,7 +28,8 @@ def trajectory_optimizer(input_path: str,
                          plot: bool = False,
                          *,
                          export_dir: str = None,
-                         mintime: MintimeOptions = None) -> Tuple[np.ndarray, np.ndarray, np.ndarray, float]:
+                         mintime: MintimeOptions = None,
+                         iteration_sink=None) -> Tuple[np.ndarray, np.ndarray, np.ndarray, float]:
     """
     Optimizes a trajectory based on the given input parameters.
 
@@ -43,6 +44,10 @@ def trajectory_optimizer(input_path: str,
                                                     Default None: <module dir>/outputs, as upstream. A path inside the
                                                     package directory is refused.
     - mintime (MintimeOptions): Keyword-only. Min-time solver options; only valid with curv_opt_type "mintime".
+    - iteration_sink (callable): Keyword-only. Called with one read-only dict per IPOPT iteration of the min-time
+                                                    NLP (from iteration 0): stage "mintime", iter, xy (N, 2), v (N,),
+                                                    objective, lap_time, max_violation. Default None: no callback.
+                                                    Min-time only for now; the min-curv paths ignore it.
 
     Returns:
     - Tuple[np.ndarray, np.ndarray, np.ndarray, float]: A tuple containing the optimized trajectory, the track boundaries, and the lap time.
@@ -206,6 +211,7 @@ def trajectory_optimizer(input_path: str,
         pars["optim_opts"]["warm_start"] = (mintime_opts["warm_start"] or
                                             (mintime is not None and mintime.warm_start_dir is not None))
         pars["optim_opts"]["mintime_options"] = mintime
+        pars["optim_opts"]["iteration_sink"] = iteration_sink
         pars["vehicle_params_mintime"]["wheelbase"] = (pars["vehicle_params_mintime"]["wheelbase_front"]
                                                        + pars["vehicle_params_mintime"]["wheelbase_rear"])
 

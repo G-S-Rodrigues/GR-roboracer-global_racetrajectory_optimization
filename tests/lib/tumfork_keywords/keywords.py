@@ -130,13 +130,23 @@ class keywords:  # noqa: N801 - Robot library name
 
     @keyword
     def run_mintime_solve(
-        self, case, out_npz, export_dir, timeout=1800, seed=False, **options
+        self,
+        case,
+        out_npz,
+        export_dir,
+        timeout=1800,
+        seed=False,
+        threads=3,
+        sink_jsonl=None,
+        **options,
     ):
         """One min-time solve in a subprocess; never raises on a bad exit.
 
         ``options`` are MintimeOptions fields (Robot passes strings, so
-        numbers are converted here). Returns rc, wall_s, stdout/stderr tails,
-        the parsed solver_status.json (or None) and, if rc == 0, the arrays.
+        numbers are converted here). ``sink_jsonl`` writes the iteration
+        sink's records there; ``threads`` is the BLAS/OMP thread count.
+        Returns rc, wall_s, stdout/stderr tails, the parsed
+        solver_status.json (or None) and, if rc == 0, the arrays.
         """
         opts = {k: _num(v) for k, v in options.items()}
         res = runner.run_solve(
@@ -148,9 +158,10 @@ class keywords:  # noqa: N801 - Robot library name
             out_npz,
             export_dir=export_dir,
             timeout=float(timeout),
-            threads=3,
+            threads=int(threads),
             mintime=opts,
             seed_csv=case["seed"] if _truthy(seed) else None,
+            sink_jsonl=sink_jsonl,
         )
         status_file = os.path.join(export_dir, "mintime", "solver_status.json")
         status = None
@@ -201,6 +212,47 @@ class keywords:  # noqa: N801 - Robot library name
         drive = np.minimum(brake, np.interp(vx, mach[:, 0], mach[:, 1]))
         ratio = np.where(ax > 0, ax / drive, -ax / brake)
         return float(np.max(ratio[-2:])), float(np.max(ratio))
+
+    @keyword
+    def mintime_csvs_should_be_identical(self, export_a, export_b):
+        """Every ``<export>/mintime/*.csv`` byte-identical, same names."""
+        names = []
+        for d in (export_a, export_b):
+            sub = os.path.join(d, "mintime")
+            csvs = (n for n in os.listdir(sub) if n.endswith(".csv"))
+            names.append(sorted(csvs))
+        if names[0] != names[1] or not names[0]:
+            raise AssertionError(f"csv sets differ: {names}")
+        for n in names[0]:
+            with open(os.path.join(export_a, "mintime", n), "rb") as fh:
+                a = fh.read()
+            with open(os.path.join(export_b, "mintime", n), "rb") as fh:
+                b = fh.read()
+            if a != b:
+                raise AssertionError(f"{n} differs")
+        return names[0]
+
+    @keyword
+    def read_sink_records(self, path):
+        """The sink JSONL's records, each checked for the mintime shape."""
+        with open(path) as fh:
+            recs = [json.loads(line) for line in fh if line.strip()]
+        want = {
+            "stage",
+            "iter",
+            "xy",
+            "v",
+            "objective",
+            "lap_time",
+            "max_violation",
+        }
+        for r in recs:
+            if set(r) != want or r["stage"] != "mintime":
+                raise AssertionError(f"bad record keys {sorted(r)}")
+            n = len(r["v"])
+            if n == 0 or len(r["xy"]) != n or any(len(p) != 2 for p in r["xy"]):
+                raise AssertionError(f"bad shapes at iter {r['iter']}")
+        return recs
 
     @keyword
     def make_oval_mintime_case(self, case_dir):
