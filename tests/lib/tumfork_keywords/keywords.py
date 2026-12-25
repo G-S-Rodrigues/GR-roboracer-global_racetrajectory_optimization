@@ -44,6 +44,14 @@ _INI = {
 }
 
 
+def _mintime_ini(omega_z_max):
+    if omega_z_max is None:
+        return make_oval.INI_MINTIME_GYM
+    head = "vehicle_params_mintime={"
+    key = f'"omega_z_max": {json.dumps(float(omega_z_max))}, '
+    return make_oval.INI_MINTIME_GYM.replace(head, head + key)
+
+
 @library(scope="GLOBAL")
 class keywords:  # noqa: N801 - Robot library name
     @keyword
@@ -233,6 +241,16 @@ class keywords:  # noqa: N801 - Robot library name
         return names[0]
 
     @keyword
+    def peak_yaw_rate(self, export_dir):
+        """max |omega_z_radps| over the exported ``mintime/states.csv``."""
+        states = np.loadtxt(
+            os.path.join(export_dir, "mintime", "states.csv"),
+            delimiter=";",
+            comments="#",
+        )
+        return float(np.max(np.abs(states[:, 4])))
+
+    @keyword
     def read_sink_records(self, path):
         """The sink JSONL's records, each checked for the mintime shape."""
         with open(path) as fh:
@@ -255,13 +273,16 @@ class keywords:  # noqa: N801 - Robot library name
         return recs
 
     @keyword
-    def make_oval_mintime_case(self, case_dir):
-        """The oval with a min-time ini, and a min-curv line as its seed."""
+    def make_oval_mintime_case(self, case_dir, omega_z_max=None):
+        """The oval with a min-time ini, and a min-curv line as its seed.
+
+        ``omega_z_max``, if given, is added to ``vehicle_params_mintime``.
+        """
         os.makedirs(case_dir, exist_ok=True)
         track = make_oval.write_oval_track(os.path.join(case_dir, "oval.csv"))
         inputs = make_oval.write_inputs(
             os.path.join(case_dir, "inputs"),
-            make_oval.INI_MINTIME_GYM,
+            _mintime_ini(omega_z_max),
             "f1tenth_gym_limits",
         )
         seed = os.path.join(case_dir, "seed.csv")

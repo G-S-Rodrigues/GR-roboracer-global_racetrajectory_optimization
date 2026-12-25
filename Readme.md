@@ -162,7 +162,9 @@ This is a modified work of TUMFTM/global_racetrajectory_optimization (LGPL-3.0, 
 ForzaETH `pip_package` branch at `b1b38ec`. The fork's `main` starts there; upstream commit `ace99a4` is not taken
 (it monkeypatches tph's closed velocity solver globally). Modifications by Guilherme Rodrigues, 2026; see `NOTICE`.
 The min-curv paths are byte-identical to upstream (TUMFORK-4010). Min-time's exported speed is now periodic across
-the seam, not opt-in, whenever `recalc_vel_profile_by_tph` is false; every other default is unchanged.
+the seam, not opt-in, whenever `recalc_vel_profile_by_tph` is false; every other default is unchanged. Min-time's yaw-rate bound is an
+optional `omega_z_max` (rad/s, positive) in `vehicle_params_mintime`; without it upstream's +-pi/2 applies
+(TUMFORK-1110, 4070).
 
 | Change | Why | Test |
 |---|---|---|

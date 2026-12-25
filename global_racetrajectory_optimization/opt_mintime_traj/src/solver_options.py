@@ -206,3 +206,12 @@ def write_solver_status(
     with open(tmp, "w") as fh:
         json.dump(record, fh, indent=1)
     os.replace(tmp, os.path.join(export_path, "solver_status.json"))
+
+
+def yaw_rate_bound(veh):
+    """``omega_z_max`` [rad/s] of ``vehicle_params_mintime``; upstream's pi/2
+    when the key is absent."""
+    bound = veh.get("omega_z_max", 0.5 * np.pi)
+    if bound <= 0:
+        raise ValueError(f"omega_z_max must be positive, got {bound}")
+    return bound
