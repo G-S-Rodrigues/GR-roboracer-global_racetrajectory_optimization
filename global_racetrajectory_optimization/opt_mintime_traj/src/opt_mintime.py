@@ -8,7 +8,8 @@ from global_racetrajectory_optimization import opt_mintime_traj
 import trajectory_planning_helpers as tph
 from global_racetrajectory_optimization.mintime_options import MintimeNotConverged
 from global_racetrajectory_optimization.opt_mintime_traj.src.solver_options import (
-    StopAndSave, ipopt_opts, save_state, write_solver_status)
+    StopAndSave, ipopt_opts, save_state, write_solver_status,
+    yaw_rate_bound)
 from global_racetrajectory_optimization.opt_mintime_traj.src.seed_guess import build_seed_x0
 
 
@@ -508,8 +509,8 @@ def opt_mintime(reftrack: np.ndarray,
     v_max = pars["veh_params"]["v_max"] / v_s       # max. velocity [m/s]
     beta_min = -0.5 * np.pi / beta_s                # min. side slip angle [rad]
     beta_max = 0.5 * np.pi / beta_s                 # max. side slip angle [rad]
-    omega_z_min = - 0.5 * np.pi / omega_z_s         # min. yaw rate [rad/s]
-    omega_z_max = 0.5 * np.pi / omega_z_s           # max. yaw rate [rad/s]
+    omega_z_max = yaw_rate_bound(veh) / omega_z_s   # max. yaw rate [rad/s]
+    omega_z_min = -omega_z_max                      # min. yaw rate [rad/s]
     xi_min = - 0.5 * np.pi / xi_s                   # min. relative angle to tangent on reference line [rad]
     xi_max = 0.5 * np.pi / xi_s                     # max. relative angle to tangent on reference line [rad]
 
