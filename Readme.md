@@ -162,9 +162,9 @@ This is a modified work of TUMFTM/global_racetrajectory_optimization (LGPL-3.0, 
 ForzaETH `pip_package` branch at `b1b38ec`. The fork's `main` starts there; upstream commit `ace99a4` is not taken
 (it monkeypatches tph's closed velocity solver globally). Modifications by Guilherme Rodrigues, 2026; see `NOTICE`.
 The min-curv paths are byte-identical to upstream (TUMFORK-4010). Min-time's exported speed is now periodic across
-the seam, not opt-in, whenever `recalc_vel_profile_by_tph` is false; every other default is unchanged. Min-time's yaw-rate bound is an
-optional `omega_z_max` (rad/s, positive) in `vehicle_params_mintime`; without it upstream's +-pi/2 applies
-(TUMFORK-1110, 4070).
+the seam, not opt-in, whenever `recalc_vel_profile_by_tph` is false; every other default is unchanged. Min-time's
+yaw-rate bound is an optional `omega_z_max` (rad/s, positive and finite) in `vehicle_params_mintime`; without it
+upstream's +-pi/2 applies.
 
 | Change | Why | Test |
 |---|---|---|
@@ -178,6 +178,7 @@ optional `omega_z_max` (rad/s, positive) in `vehicle_params_mintime`; without it
 | Periodic exported speed (min-time only, `periodic_speed.py`): past the last NLP node the speed ramps to `v[0]` at the wrap | `np.interp` held it flat, then jumped to `v[0]`: `ax` 4.86x the limit at the seam; now 0.98x worst over the lap. Post-NLP: iterations and objective unchanged. `main_globaltraj.py` keeps upstream's clamp: the package API does not call it | TUMFORK-1080, 4030 |
 | `StopAndSave(on_iterate=)`: decodes each IPOPT iterate (v, n, lap time `sum(dt)`, max constraint violation, objective) through `f_sol`, now built before the solve; the callback is also attached when only a sink is given | a live view of the min-time solve needs every iterate, read-only | TUMFORK-1100 |
 | keyword-only `iteration_sink=` on `trajectory_optimizer` (min-time only for now; the min-curv paths ignore it): one record per IPOPT iteration, `stage` `mintime`, `iter`, `xy` (N, 2) against the local reftrack, `v`, `objective`, `lap_time`, `max_violation` | same; passed in `optim_opts` beside `mintime_options`, not a `MintimeOptions` field | TUMFORK-4060 |
+| optional `omega_z_max` in `vehicle_params_mintime` (`yaw_rate_bound`, `solver_options.py`): the yaw-rate bound, both signs; a value that is not a positive finite number is refused by name | upstream fixes +-pi/2, which a small car exceeds | TUMFORK-1110, 4070 |
 | tph is the fork `G-S-Rodrigues/GR-roboracer-trajectory_planning_helpers` at `b443551` (0.80+gr1, adds `iqp_handler(callback=)`), pinned by git in `docker/requirements-lock.txt` and `requirements.txt`; `/opt/upstream` keeps PyPI tph 0.78 from `docker/requirements-lock-upstream.txt` | the min-curv live view needs a per-QP callback; the split lock keeps 4010 comparing fork tph + fork TUM against pure upstream | TUMFORK-4010 |
 | `iteration_sink=` with `mincurv_iqp`: passes `callback=` to `tph.iqp_handler` (tph fork) only when a sink is set; one record per QP, `stage` `mincurv`, `iter` 1..k (the final iteration included), `xy` (N, 2) = reftrack + alpha * normvectors, `kappa` (N,) as the IQP computes it (`calc_splines` + `calc_head_curv_an`), `curv_error_max`. Plain `mincurv` and the min-time re-opt emit nothing | a live view of the IQP needs every QP, read-only; without a sink the call is upstream's | TUMFORK-1090 |
 | `docker/`, `.devcontainer/`, `scripts/check.sh`, `tests/`, CI | the fork has a gate, a container and Robot acceptance tests | all |

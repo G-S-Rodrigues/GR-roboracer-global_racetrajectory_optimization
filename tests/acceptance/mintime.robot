@@ -8,8 +8,8 @@ ${WORK}             ${OUTPUT DIR}/mintime-work
 
 *** Keywords ***
 Solve The Seeded Oval
-    [Arguments]    ${name}    ${omega_z_max}=${None}
-    ${case} =    Make Oval Mintime Case    ${WORK}/oval-4070-${name}    ${omega_z_max}
+    [Arguments]    ${name}    ${omega_z_max}=${None}    ${clockwise}=${False}
+    ${case} =    Make Oval Mintime Case    ${WORK}/oval-4070-${name}    ${omega_z_max}    ${clockwise}
     Remove Directory    ${WORK}/export-4070-${name}    recursive=True
     ${before} =    Snapshot Package Outputs
     ${r} =    Run Mintime Solve    ${case}    ${WORK}/4070-${name}.npz    ${WORK}/export-4070-${name}
@@ -150,7 +150,8 @@ TUMFORK-4070 the yaw-rate bound is an option that defaults to pi/2
     [Documentation]    The seeded oval (OPENBLAS_NUM_THREADS=1). No omega_z_max key and an
     ...    explicit pi/2 give byte-identical <export>/mintime CSVs. With the bound at 0.8 x
     ...    the default solve's peak yaw rate, the exported states stay within it (1e-5,
-    ...    states.csv has 5 decimals) and the lap is slower.
+    ...    states.csv has 5 decimals) and the lap is slower. Clockwise with 12.0, the peak
+    ...    magnitude passes pi/2 + 0.1, so the negative bound takes the option too.
     [Tags]    fast
     ${default} =    Solve The Seeded Oval    default
     ${half_pi} =    Evaluate    math.pi / 2    math
@@ -163,6 +164,10 @@ TUMFORK-4070 the yaw-rate bound is an option that defaults to pi/2
     Log    identical ${csvs}; default peak ${peak} rad/s, lap ${default}[arrays][lap_time] s; bound ${bound} rad/s, peak ${bounded_peak} rad/s, lap ${bounded}[arrays][lap_time] s
     Should Be True    ${bounded_peak} <= ${bound} + 1e-5    peak ${bounded_peak} over the bound ${bound}
     Should Be True    ${bounded}[arrays][lap_time] > ${default}[arrays][lap_time]
+    Solve The Seeded Oval    clockwise    ${12.0}    clockwise=${True}
+    ${right_peak} =    Peak Yaw Rate    ${WORK}/export-4070-clockwise
+    Log    clockwise, bound 12.0: peak ${right_peak} rad/s
+    Should Be True    ${right_peak} > math.pi / 2 + 0.1    clockwise peak ${right_peak} is held near pi/2
 
 TUMFORK-4050h resume from 4030's converged state converges to the same lap
     [Documentation]    From 4030's saved state, warm_start_dir: same lap (1e-6),

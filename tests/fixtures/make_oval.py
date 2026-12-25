@@ -146,9 +146,14 @@ def oval_centerline(straight=8.0, radius=3.0, spacing=0.25):
     return xy
 
 
-def write_oval_track(path, half_width=1.5):
-    """TUM's track format: x_m, y_m, w_tr_right_m, w_tr_left_m."""
+def write_oval_track(path, half_width=1.5, clockwise=False):
+    """TUM's track format: x_m, y_m, w_tr_right_m, w_tr_left_m.
+
+    ``clockwise`` mirrors the oval in y; both widths are equal, so none swap.
+    """
     xy = oval_centerline()
+    if clockwise:
+        xy[:, 1] = -xy[:, 1]
     w = np.full(len(xy), half_width)
     np.savetxt(
         path,

@@ -10,11 +10,13 @@ def test_tumfork_1110_no_key_is_upstreams_half_pi():
     assert yaw_rate_bound({}) == 0.5 * np.pi
 
 
-def test_tumfork_1110_the_key_gives_its_value():
-    assert yaw_rate_bound({"omega_z_max": 12.0}) == 12.0
+@pytest.mark.parametrize("value", [12, 12.0])
+def test_tumfork_1110_the_key_gives_its_value(value):
+    assert yaw_rate_bound({"omega_z_max": value}) == 12.0
 
 
-@pytest.mark.parametrize("value", [0, -1])
-def test_tumfork_1110_a_non_positive_bound_is_refused_by_name(value):
-    with pytest.raises(ValueError, match="omega_z_max"):
+@pytest.mark.parametrize("value", [0, -1, np.nan, np.inf, "12", None, True])
+def test_tumfork_1110_a_bad_bound_is_refused_by_name_and_value(value):
+    with pytest.raises(ValueError, match="omega_z_max") as err:
         yaw_rate_bound({"omega_z_max": value})
+    assert repr(value) in str(err.value)

@@ -212,6 +212,12 @@ def yaw_rate_bound(veh):
     """``omega_z_max`` [rad/s] of ``vehicle_params_mintime``; upstream's pi/2
     when the key is absent."""
     bound = veh.get("omega_z_max", 0.5 * np.pi)
-    if bound <= 0:
-        raise ValueError(f"omega_z_max must be positive, got {bound}")
+    if (
+        isinstance(bound, bool)
+        or not isinstance(bound, (int, float))
+        or not 0 < bound < np.inf
+    ):
+        raise ValueError(
+            f"omega_z_max must be a positive, finite number, got {bound!r}"
+        )
     return bound

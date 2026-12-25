@@ -273,13 +273,18 @@ class keywords:  # noqa: N801 - Robot library name
         return recs
 
     @keyword
-    def make_oval_mintime_case(self, case_dir, omega_z_max=None):
+    def make_oval_mintime_case(
+        self, case_dir, omega_z_max=None, clockwise=False
+    ):
         """The oval with a min-time ini, and a min-curv line as its seed.
 
-        ``omega_z_max``, if given, is added to ``vehicle_params_mintime``.
+        ``omega_z_max``, if given, is added to ``vehicle_params_mintime``;
+        ``clockwise`` drives the oval right-handed.
         """
         os.makedirs(case_dir, exist_ok=True)
-        track = make_oval.write_oval_track(os.path.join(case_dir, "oval.csv"))
+        track = make_oval.write_oval_track(
+            os.path.join(case_dir, "oval.csv"), clockwise=_truthy(clockwise)
+        )
         inputs = make_oval.write_inputs(
             os.path.join(case_dir, "inputs"),
             _mintime_ini(omega_z_max),
